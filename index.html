@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The Periodic Table, in 3D — 118 procedurally generated atoms</title>
+    <meta
+      name="description"
+      content="All 118 elements as real 3D atoms: packed nuclei, true electron shell configurations and live orbiting electrons, generated procedurally in the browser."
+    />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='5' fill='%23ff5a3c'/><ellipse cx='16' cy='16' rx='14' ry='6' fill='none' stroke='%234fc3ff' stroke-width='1.5'/><ellipse cx='16' cy='16' rx='14' ry='6' fill='none' stroke='%23b163ff' stroke-width='1.5' transform='rotate(60 16 16)'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="loading" class="loading"><span>Assembling 118 atoms…</span></div>
+
+    <header class="hud hud-top">
+      <div class="brand">
+        <h1>The Periodic Table<em>in 3D</em></h1>
+        <p>118 elements · procedurally generated · no models, no textures</p>
+      </div>
+      <div class="search">
+        <input
+          id="search"
+          type="search"
+          placeholder="Search name, symbol or number"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Search elements"
+        />
+        <ul id="results" class="results" hidden></ul>
+      </div>
+    </header>
+
+    <aside id="panel" class="panel" hidden>
+      <button id="panel-close" class="panel-close" aria-label="Close">&times;</button>
+      <div class="panel-head">
+        <div id="panel-symbol" class="panel-symbol">H</div>
+        <div>
+          <div id="panel-number" class="panel-number">1</div>
+          <h2 id="panel-name">Hydrogen</h2>
+          <div id="panel-category" class="chip">Reactive nonmetal</div>
+        </div>
+      </div>
+      <dl class="stats">
+        <div><dt>Atomic mass</dt><dd id="stat-mass">—</dd></div>
+        <div><dt>Protons</dt><dd id="stat-protons">—</dd></div>
+        <div><dt>Neutrons</dt><dd id="stat-neutrons">—</dd></div>
+        <div><dt>Electrons</dt><dd id="stat-electrons">—</dd></div>
+        <div><dt>Period</dt><dd id="stat-period">—</dd></div>
+        <div><dt>Group</dt><dd id="stat-group">—</dd></div>
+      </dl>
+      <div class="block">
+        <h3>Electron configuration</h3>
+        <p id="panel-config" class="config">—</p>
+      </div>
+      <div class="block">
+        <h3>Electrons per shell</h3>
+        <div id="panel-shells" class="shells"></div>
+      </div>
+      <nav class="panel-nav">
+        <button id="prev-element">← Previous</button>
+        <button id="next-element">Next →</button>
+      </nav>
+    </aside>
+
+    <div id="caption" class="caption" hidden>
+      <div class="caption-head">
+        <span id="caption-formula" class="caption-formula"></span>
+        <span id="caption-title"></span>
+        <span id="caption-kind" class="chip"></span>
+      </div>
+      <p id="caption-note"></p>
+    </div>
+
+    <footer class="hud hud-bottom">
+      <div id="legend" class="legend" aria-label="Element categories"></div>
+      <div class="controls">
+        <span class="controls-label">Bonding</span>
+        <button data-demo="nacl">NaCl</button>
+        <button data-demo="h2o">H₂O</button>
+        <button data-demo="co2">CO₂</button>
+        <button data-demo="ch4">CH₄</button>
+        <button id="reset" class="ghost">Reset view</button>
+      </div>
+    </footer>
+
+    <p id="hint" class="hint">
+      <span>Click an atom to inspect it</span><span>Drag to orbit</span><span>Scroll to zoom</span
+      ><span>Esc to go back</span>
+    </p>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
