@@ -13,7 +13,9 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { PMREMGenerator } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -26,6 +28,9 @@ import { AtomField } from './atomField.js';
 import { LabelField } from './labels.js';
 import { BondingStage } from './bonding.js';
 import { createStarfield } from './starfield.js';
+import { TileField } from './tiles.js';
+import { ZoomJourney, formatScale } from './zoom/journey.js';
+import { setEnvironment } from './zoom/environment.js';
 import { createUI } from './ui.js';
 
 const canvas = document.getElementById('scene');
@@ -49,10 +54,18 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.minDistance = 5;
 controls.maxDistance = 400;
+controls.zoomSpeed = 0.8;
 controls.enabled = false; // released once the intro flight ends
 
 // A soft key light plus fill; the atoms are mostly emissive, this just gives the
 // nucleons enough shading to read as spheres.
+// Image-based lighting, generated rather than loaded: RoomEnvironment is a few
+// emissive boxes that PMREM turns into a usable studio probe, which is what makes
+// the metal objects read as metal. It is attached per material — see environment.js.
+const pmrem = new PMREMGenerator(renderer);
+setEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
+pmrem.dispose();
+
 scene.add(new AmbientLight(0xa8c4ff, 0.55));
 const key = new DirectionalLight(0xffffff, 1.1);
 key.position.set(18, 26, 40);
@@ -61,7 +74,8 @@ const fill = new PointLight(0x5a7cff, 220, 400);
 fill.position.set(-40, -20, 60);
 scene.add(fill);
 
-scene.add(createStarfield());
+const stars = createStarfield();
+scene.add(stars);
 
 // --- content ----------------------------------------------------------------
 const field = new AtomField(elements);
@@ -70,8 +84,14 @@ scene.add(field.group);
 const labels = new LabelField(elements, field.atoms.length);
 scene.add(labels.mesh);
 
+const tiles = new TileField(elements);
+scene.add(tiles.mesh);
+
 const stage = new BondingStage(field, elements);
 scene.add(stage.group);
+
+const journey = new ZoomJourney(field);
+scene.add(journey.group);
 
 const bloom = new UnrealBloomPass(
   new Vector2(window.innerWidth, window.innerHeight),
@@ -200,6 +220,13 @@ function releaseCamera() {
 // --- application state ------------------------------------------------------
 const state = { mode: 'intro', focus: null, hovered: null, filter: null };
 
+// Where the camera sits during a journey. Every stage is built to a radius of
+// about 1.1, so this framing holds for all of them.
+const JOURNEY_DISTANCE = 3.9;
+
+// Faded separately from the atoms, so the printed tiles never show two captions.
+let labelBrightness = 1;
+
 /** Grid appearance for one atom, given the current filter and hover. */
 function applyGridState() {
   for (const atom of field.atoms) {
@@ -221,35 +248,40 @@ function applyGridState() {
   }
 }
 
-function focusAtom(atom) {
+/**
+ * Clicking an element hands off to the scale journey: the wall dims away and the
+ * real object rushes in, with the atom you were looking at waiting six notches
+ * further down.
+ */
+function openJourney(atom) {
   if (!atom) return;
   stopDemo({ restoreGrid: false });
-  state.mode = 'focus';
+  state.mode = 'journey';
   state.focus = atom;
   state.hovered = null;
 
   for (const other of field.atoms) {
     if (other.pooled) continue;
-    const isFocus = other === atom;
-    other.visible = true;
-    other.detail = isFocus ? 'focus' : 'grid';
-    // The panel already names the element; a 3D label would only crowd the frame.
     other.showLabel = false;
-    other.spin = isFocus ? 0.22 : 0;
-    other.shells = other.el.shells;
-    other.target.position.copy(other.home);
-    other.target.expansion = isFocus ? ATOM.focusExpansion : 1;
-    other.target.scale = isFocus ? 1.2 : 0.8;
-    other.target.brightness = isFocus ? 1.1 : 0.06;
+    other.target.brightness = 0;
+    other.target.scale = 0.7;
   }
-  // Pull the focused atom out of the wall, toward the viewer.
-  atom.target.position.z += 5;
 
-  const look = atom.home.clone().setZ(atom.home.z + 5);
-  const view = framingFor(atom);
-  flyTo(view.position.add(look), view.target.add(look), 1.25);
+  journey.open(atom.el);
   ui.showElement(atom.el);
+  ui.showJourney(journey);
   ui.fadeHint();
+  flyTo(new Vector3(0, 0, JOURNEY_DISTANCE), new Vector3(0, 0, 0), 1.5);
+}
+
+function closeJourney() {
+  if (!journey.active) return;
+  journey.close();
+  ui.hideJourney();
+  for (const atom of field.atoms) {
+    if (atom.pooled) continue;
+    atom.visible = true;
+  }
 }
 
 function stopDemo({ restoreGrid = true } = {}) {
@@ -279,6 +311,7 @@ function startDemo(key) {
 
 function resetView() {
   stopDemo();
+  closeJourney();
   state.mode = 'grid';
   state.focus = null;
   state.hovered = null;
@@ -290,11 +323,20 @@ function resetView() {
 }
 
 const ui = createUI(elements, {
-  onSelect: (number) => focusAtom(field.atomOf(number)),
+  onSelect: (number) => openJourney(field.atomOf(number)),
   onStep: (delta) => {
     if (!state.focus) return;
     const next = MathUtils.clamp(state.focus.el.number + delta, 1, elements.length);
-    focusAtom(field.atomOf(next));
+    openJourney(field.atomOf(next));
+  },
+  onDive: () => {
+    journey.autoDive = !journey.autoDive;
+    ui.setDiving(journey.autoDive);
+  },
+  onStageStep: (direction) => journey.settle(direction),
+  onStageSelect: (index) => {
+    journey.autoDive = false;
+    journey.setDepth(index);
   },
   onClose: () => resetView(),
   onReset: () => {
@@ -333,12 +375,12 @@ canvas.addEventListener('pointerup', (event) => {
   if (moved > 6 || performance.now() - down.time > 600) return;
   updatePointer(event);
   const hit = field.pick(raycaster);
-  if (hit && !hit.pooled) focusAtom(hit);
-  else if (state.mode === 'focus') resetView();
+  if (hit && !hit.pooled) openJourney(hit);
 });
 
 canvas.addEventListener('pointermove', (event) => {
   if (event.pointerType === 'touch' || state.mode !== 'grid') return;
+  if (journey.active) return;
   updatePointer(event);
   const hit = field.pick(raycaster);
   if (hit === state.hovered) return;
@@ -347,21 +389,60 @@ canvas.addEventListener('pointermove', (event) => {
   applyGridState();
 });
 
-canvas.addEventListener('wheel', releaseCamera, { passive: true });
+canvas.addEventListener(
+  'wheel',
+  (event) => {
+    if (journey.active) {
+      event.preventDefault();
+      // One notch of the ladder per ~3 clicks of a mouse wheel.
+      journey.nudge(event.deltaY * 0.0022);
+      return;
+    }
+    releaseCamera();
+  },
+  { passive: false }
+);
+
+// Pinch is the natural gesture for this, so it drives depth directly rather than
+// letting OrbitControls dolly the camera.
+const pinch = new Map();
+let pinchDistance = 0;
+canvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'touch') pinch.set(event.pointerId, event);
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+  canvas.addEventListener(type, (event) => {
+    pinch.delete(event.pointerId);
+    if (pinch.size < 2) pinchDistance = 0;
+  });
+}
+canvas.addEventListener('pointermove', (event) => {
+  if (!pinch.has(event.pointerId)) return;
+  pinch.set(event.pointerId, event);
+  if (pinch.size !== 2 || !journey.active) return;
+  const [a, b] = [...pinch.values()];
+  const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  if (pinchDistance) journey.nudge((distance - pinchDistance) * 0.006);
+  pinchDistance = distance;
+});
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     resetView();
-  } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    if (state.focus) {
-      event.preventDefault();
-      focusAtom(field.atomOf(Math.min(elements.length, state.focus.el.number + 1)));
-    }
-  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-    if (state.focus) {
-      event.preventDefault();
-      focusAtom(field.atomOf(Math.max(1, state.focus.el.number - 1)));
-    }
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!journey.active) return;
+    event.preventDefault();
+    journey.settle(event.key === 'ArrowDown' ? 1 : -1);
+  } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    if (!state.focus) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    openJourney(field.atomOf(MathUtils.clamp(state.focus.el.number + step, 1, elements.length)));
+  } else if (event.key === ' ') {
+    if (!journey.active) return;
+    event.preventDefault();
+    journey.autoDive = !journey.autoDive;
+    ui.setDiving(journey.autoDive);
   } else if (event.key === '/') {
     event.preventDefault();
     document.getElementById('search').focus();
@@ -401,6 +482,43 @@ window.addEventListener('resize', onResize);
 let previous = performance.now();
 let firstFrame = true;
 
+// Emissive atoms want a low bloom threshold; a lit copper pot does not, or it
+// turns into a glowing blob. The two modes cross-fade rather than switch.
+const BLOOM = {
+  atoms: { strength: 0.85, threshold: 0.12 },
+  objects: { strength: 0.42, threshold: 0.62 },
+};
+
+function updateBloom(dt) {
+  // Printed tiles and lit objects both want the restrained profile; only the
+  // emissive atoms want bloom turned up.
+  const wantObjects =
+    tiles.opacity > 0.45 || (journey.active && journey.depth < journey.atomIndex - 0.5);
+  const target = wantObjects ? BLOOM.objects : BLOOM.atoms;
+  const k = 1 - Math.exp(-dt * 3);
+  bloom.strength += (target.strength - bloom.strength) * k;
+  bloom.threshold += (target.threshold - bloom.threshold) * k;
+}
+
+/**
+ * The printed table gives way to the real atoms as you come closer. One value
+ * drives both, so the two are never visible at full strength at the same time.
+ */
+function updateTableMix() {
+  if (journey.active || stage.active) {
+    tiles.opacity = 0;
+    field.globalBrightness = 1;
+    return;
+  }
+  const distance = camera.position.distanceTo(controls.target);
+  const far = homeView().position.z - gridCenter.z;
+  const mix = MathUtils.clamp((distance - far * 0.55) / (far * 0.4), 0, 1);
+  tiles.opacity = mix;
+  field.globalBrightness = 1 - mix * 0.92;
+  // The 3D symbols would double up with the ones printed on the tiles.
+  labelBrightness = Math.max(0, 1 - mix * 1.7);
+}
+
 function frame(now) {
   const dt = Math.min(0.05, (now - previous) / 1000);
   previous = now;
@@ -408,8 +526,12 @@ function frame(now) {
   updateFlight(dt);
   controls.update();
   stage.update(dt);
+  journey.update(dt);
+  updateBloom(dt);
+  updateTableMix();
   field.update(dt);
-  labels.update(field.atoms, camera);
+  labels.update(field.atoms, camera, Math.min(field.globalBrightness, labelBrightness));
+  if (journey.active) ui.updateJourney(journey, formatScale(journey.scale));
   composer.render();
 
   if (firstFrame) {
@@ -421,7 +543,7 @@ function frame(now) {
 
 // Dev-only hook used by shot.mjs to drive the scene deterministically.
 if (import.meta.env.DEV) {
-  window.__dbg = { camera, controls, flight, field, labels, stage, focusAtom, startDemo, resetView };
+  window.__dbg = { camera, controls, flight, field, labels, stage, journey, tiles, bloom, composer, scene, stars, openJourney, startDemo, resetView };
 }
 
 // Open on the wide shot, then fly in.

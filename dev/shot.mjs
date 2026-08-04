@@ -34,8 +34,17 @@ await page.evaluate((spec) => {
     dbg.startDemo(key);
     seconds = Number(at || 8);
   }
+  if (kind === 'zoom') {
+    // zoom:29@3.5 -> open copper's journey and settle at ladder notch 3.5
+    const [z, depth] = arg.split('@');
+    dbg.openJourney(dbg.field.atomOf(Number(z)));
+    dbg.journey.setDepth(Number(depth ?? 0));
+    dbg.journey.depth = Number(depth ?? 0);
+    seconds = 1.5;
+  }
   for (let i = 0; i < seconds / 0.033; i++) {
     dbg.stage.update(0.033);
+    dbg.journey.update(0.033);
     dbg.field.update(0.033);
   }
   const flight = dbg.flight;
@@ -48,6 +57,7 @@ await page.evaluate((spec) => {
   // otherwise carry the animation well past the moment being captured.
   dbg.stage.update = () => {};
   dbg.field.update = () => {};
+  dbg.journey.update = () => {};
 }, scene);
 
 await page.waitForTimeout(6000);

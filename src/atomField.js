@@ -88,6 +88,9 @@ function makeAtom(el, index, pooled) {
     visible: !pooled,
     detail: 'grid',
     showLabel: true,
+    // Multiplier on the drawn nuclear radius. The wall exaggerates it so the
+    // nucleus is visible at all; the zoom journey sets it to the true ratio.
+    nucleusScale: 1,
     spin: 0, // rad/s of shell precession, used when focused
     phase: el ? (el.number * 0.618) % 1 : 0,
     target: {
@@ -111,6 +114,8 @@ export class AtomField {
     this.group = new Group();
     this.time = 0;
     this.elements = elements;
+    // Dimmed as a whole while the printed tiles are showing.
+    this.globalBrightness = 1;
 
     this.atoms = elements.map((el, i) => makeAtom(el, i, false));
     this.pool = [];
@@ -186,6 +191,7 @@ export class AtomField {
     atom.brightness = atom.target.brightness = 1;
     atom.scale = atom.target.scale = 1;
     atom.expansion = atom.target.expansion = 1;
+    atom.nucleusScale = 1;
     return atom;
   }
 
@@ -268,10 +274,10 @@ export class AtomField {
       atom.scale += (atom.target.scale - atom.scale) * ease;
       atom.expansion += (atom.target.expansion - atom.expansion) * ease;
       atom.brightness += (atom.target.brightness - atom.brightness) * ease;
-      if (!atom.visible || atom.brightness <= 0.015) continue;
+      if (!atom.visible || atom.brightness * this.globalBrightness <= 0.015) continue;
 
       const focused = atom.detail === 'focus';
-      const bright = atom.brightness;
+      const bright = atom.brightness * this.globalBrightness;
 
       // --- nucleus: a packed cluster of protons and neutrons ---
       const protons = atom.el.protons;
@@ -280,7 +286,8 @@ export class AtomField {
       const shownProtons = Math.max(1, Math.round((shown * protons) / nucleons));
       // Grow the nucleus along with the shells, so an inspected atom shows a
       // legible cluster of nucleons rather than a dot at the centre of a big ring.
-      const radius = nucleusRadius(nucleons) * atom.scale * (1 + (atom.expansion - 1) * 0.9);
+      const radius =
+        nucleusRadius(nucleons) * atom.scale * atom.nucleusScale * (1 + (atom.expansion - 1) * 0.9);
       const pulse = 1 + Math.sin(t * 2.1 + atom.phase * TAU) * 0.06;
       // Fewer particles standing in for more nucleons ⇒ draw each one bigger.
       const nucleonScale = (radius / Math.cbrt(shown)) * 0.95 * pulse;

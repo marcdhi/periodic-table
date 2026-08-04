@@ -82,6 +82,16 @@ export function createUI(elements, handlers) {
     event.stopPropagation();
   });
 
+  // --- zoom journey ---
+  const ladder = $('ladder');
+  const stageCard = $('stage-card');
+  let shownStage = -1;
+  let shownSize = '';
+
+  $('dive-up').addEventListener('click', () => handlers.onStageStep(-1));
+  $('dive-down').addEventListener('click', () => handlers.onStageStep(1));
+  $('dive-toggle').addEventListener('click', () => handlers.onDive());
+
   // --- buttons ---
   $('panel-close').addEventListener('click', () => handlers.onClose());
   $('reset').addEventListener('click', () => handlers.onReset());
@@ -122,6 +132,58 @@ export function createUI(elements, handlers) {
 
     hidePanel() {
       panel.hidden = true;
+    },
+
+    /** Builds the ladder for a newly opened journey. */
+    showJourney(journey) {
+      $('ladder-list').replaceChildren(
+        ...journey.stages.map((stage, i) => {
+          const item = document.createElement('li');
+          item.textContent = stage.title;
+          item.addEventListener('click', () => handlers.onStageSelect(i));
+          return item;
+        })
+      );
+      shownStage = -1;
+      shownSize = '';
+      ladder.hidden = false;
+      stageCard.hidden = false;
+      $('hint-primary').textContent = 'Scroll to fall deeper';
+      // The bottom sheet would bury the object on a phone.
+      if (window.innerWidth <= 780) panel.hidden = true;
+    },
+
+    /** Called every frame — only touches the DOM when something actually changed. */
+    updateJourney(journey, size) {
+      if (size !== shownSize) {
+        shownSize = size;
+        $('ladder-size').textContent = size;
+      }
+      const index = journey.stages.indexOf(journey.current);
+      if (index === shownStage) return;
+      shownStage = index;
+      const stage = journey.current;
+      $('ladder-stage').textContent = stage.title;
+      $('stage-title').textContent = stage.title;
+      $('stage-caption').textContent = stage.caption ?? '';
+      $('stage-detail').textContent = stage.detail ?? '';
+      $('stage-detail').hidden = !stage.detail;
+      const items = $('ladder-list').children;
+      for (let i = 0; i < items.length; i++) {
+        items[i].setAttribute('aria-current', String(i === index));
+      }
+    },
+
+    hideJourney() {
+      ladder.hidden = true;
+      stageCard.hidden = true;
+      $('hint-primary').textContent = 'Click an element to fall into it';
+      $('dive-toggle').setAttribute('aria-pressed', 'false');
+    },
+
+    setDiving(diving) {
+      $('dive-toggle').setAttribute('aria-pressed', String(diving));
+      $('dive-toggle').textContent = diving ? 'Diving…' : 'Auto dive';
     },
 
     showCaption(molecule) {

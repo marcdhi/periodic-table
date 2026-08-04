@@ -137,6 +137,66 @@ const TABLE = [
   [118, 'Og', 'Oganesson', 294, 'noble-gas'],
 ];
 
+
+// Phase at standard temperature and pressure. Everything not listed is solid.
+const GASES = [1, 2, 7, 8, 9, 10, 17, 18, 36, 54, 86, 118];
+const LIQUIDS = [35, 80];
+
+/**
+ * Crystal structure at room temperature: [system, a, c] with lengths in ångström.
+ * Only measured entries are listed — elements missing from this table fall back to
+ * a representative close-packed cell at render time, and say so on screen.
+ */
+const CRYSTALS = {
+  3: ['bcc', 3.491], // Li
+  4: ['hcp', 2.286, 3.584], // Be
+  6: ['diamond', 3.567], // C (diamond)
+  11: ['bcc', 4.225], // Na
+  12: ['hcp', 3.209, 5.211], // Mg
+  13: ['fcc', 4.05], // Al
+  14: ['diamond', 5.431], // Si
+  19: ['bcc', 5.328], // K
+  20: ['fcc', 5.588], // Ca
+  21: ['hcp', 3.309, 5.268], // Sc
+  22: ['hcp', 2.951, 4.684], // Ti
+  23: ['bcc', 3.024], // V
+  24: ['bcc', 2.884], // Cr
+  26: ['bcc', 2.867], // Fe
+  27: ['hcp', 2.507, 4.069], // Co
+  28: ['fcc', 3.524], // Ni
+  29: ['fcc', 3.615], // Cu
+  30: ['hcp', 2.665, 4.947], // Zn
+  32: ['diamond', 5.658], // Ge
+  37: ['bcc', 5.585], // Rb
+  38: ['fcc', 6.085], // Sr
+  39: ['hcp', 3.647, 5.731], // Y
+  40: ['hcp', 3.232, 5.147], // Zr
+  41: ['bcc', 3.301], // Nb
+  42: ['bcc', 3.147], // Mo
+  44: ['hcp', 2.706, 4.282], // Ru
+  45: ['fcc', 3.803], // Rh
+  46: ['fcc', 3.891], // Pd
+  47: ['fcc', 4.085], // Ag
+  48: ['hcp', 2.979, 5.617], // Cd
+  55: ['bcc', 6.141], // Cs
+  56: ['bcc', 5.028], // Ba
+  58: ['fcc', 5.161], // Ce
+  70: ['fcc', 5.485], // Yb
+  72: ['hcp', 3.195, 5.051], // Hf
+  73: ['bcc', 3.306], // Ta
+  74: ['bcc', 3.165], // W
+  75: ['hcp', 2.761, 4.456], // Re
+  76: ['hcp', 2.734, 4.317], // Os
+  77: ['fcc', 3.839], // Ir
+  78: ['fcc', 3.924], // Pt
+  79: ['fcc', 4.078], // Au
+  82: ['fcc', 4.95], // Pb
+  90: ['fcc', 5.084], // Th
+};
+
+// Gases that pair up as diatomic molecules rather than drifting as single atoms.
+const DIATOMIC = [1, 7, 8, 9, 17, 35];
+
 // Madelung / Aufbau filling order: [principal shell n, subshell letter, capacity]
 const FILL_ORDER = [
   [1, 's', 2],
@@ -306,6 +366,11 @@ const elements = TABLE.map(([number, symbol, name, mass, category]) => {
     neutrons: Math.max(0, Math.round(mass) - number),
     shells,
     configuration,
+    phase: GASES.includes(number) ? 'gas' : LIQUIDS.includes(number) ? 'liquid' : 'solid',
+    diatomic: DIATOMIC.includes(number),
+    crystal: CRYSTALS[number]
+      ? { system: CRYSTALS[number][0], a: CRYSTALS[number][1], c: CRYSTALS[number][2] ?? null }
+      : null,
   };
 });
 
@@ -326,6 +391,17 @@ for (const el of elements) {
     problems.push(`${el.symbol}: ${el.shells.length} shells but period ${el.period}`);
   }
 }
+const SYSTEMS = new Set(['fcc', 'bcc', 'hcp', 'diamond']);
+for (const el of elements) {
+  if (!el.crystal) continue;
+  if (!SYSTEMS.has(el.crystal.system)) problems.push(`${el.symbol}: unknown crystal ${el.crystal.system}`);
+  if (!(el.crystal.a > 1 && el.crystal.a < 8)) problems.push(`${el.symbol}: implausible lattice constant`);
+  if ((el.crystal.system === 'hcp') !== (el.crystal.c !== null)) {
+    problems.push(`${el.symbol}: c axis should be set for hcp only`);
+  }
+  if (el.phase !== 'solid') problems.push(`${el.symbol}: crystal data on a non-solid`);
+}
+
 const seen = new Set();
 for (const el of elements) {
   const key = `${el.row}:${el.col}`;

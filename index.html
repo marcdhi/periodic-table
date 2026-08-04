@@ -66,6 +66,27 @@
       </nav>
     </aside>
 
+    <aside id="ladder" class="ladder" hidden>
+      <div class="ladder-head">
+        <span id="ladder-size" class="ladder-size">10 cm</span>
+        <em id="ladder-stage"></em>
+      </div>
+      <ol id="ladder-list" class="ladder-list"></ol>
+      <div class="ladder-controls">
+        <button id="dive-up" aria-label="Zoom out one step">&uarr;</button>
+        <button id="dive-toggle">Auto dive</button>
+        <button id="dive-down" aria-label="Zoom in one step">&darr;</button>
+      </div>
+    </aside>
+
+    <div id="stage-card" class="caption" hidden>
+      <div class="caption-head">
+        <span id="stage-title" class="caption-formula"></span>
+        <span id="stage-caption"></span>
+      </div>
+      <p id="stage-detail"></p>
+    </div>
+
     <div id="caption" class="caption" hidden>
       <div class="caption-head">
         <span id="caption-formula" class="caption-formula"></span>
@@ -88,8 +109,8 @@
     </footer>
 
     <p id="hint" class="hint">
-      <span>Click an atom to inspect it</span><span>Drag to orbit</span><span>Scroll to zoom</span
-      ><span>Esc to go back</span>
+      <span id="hint-primary">Click an element to fall into it</span><span>Drag to orbit</span
+      ><span>Scroll to zoom</span><span>Esc to go back</span>
     </p>
 
     <script type="module" src="/src/main.js"></script>

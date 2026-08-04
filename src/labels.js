@@ -5,6 +5,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   PlaneGeometry,
   ShaderMaterial,
@@ -45,7 +46,11 @@ function buildAtlas(elements) {
 
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearFilter;
+  // Mipmaps are essential here: a 170px cell is drawn ~50px wide in the wide
+  // shot, and without them minification eats the thin strokes — enough to turn
+  // an O into a C.
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.anisotropy = 4;
   return texture;
@@ -105,7 +110,7 @@ export class LabelField {
   }
 
   /** Billboards every label under its atom and tints it with the element's category colour. */
-  update(atoms, camera) {
+  update(atoms, camera, globalBrightness = 1) {
     const matrix = this.mesh.instanceMatrix.array;
     const colors = this.mesh.instanceColor.array;
     let at = 0;
@@ -125,7 +130,7 @@ export class LabelField {
       _m.toArray(matrix, at * 16);
       _color.copy(atom.color).lerp(WHITE, 0.45);
       _color.toArray(colors, at * 3);
-      this.opacityAttr.setX(at, visible ? Math.min(1, atom.brightness) : 0);
+      this.opacityAttr.setX(at, visible ? Math.min(1, atom.brightness) * globalBrightness : 0);
       at++;
     }
     this.mesh.count = at;

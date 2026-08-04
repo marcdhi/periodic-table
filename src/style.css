@@ -539,3 +539,160 @@ button.ghost {
     display: none;
   }
 }
+
+/* --- scale ladder (zoom journey) --- */
+.ladder {
+  position: fixed;
+  left: var(--pad);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 208px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  z-index: 3;
+  animation: rise-left 0.35s ease both;
+}
+
+@keyframes rise-left {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-18px);
+  }
+}
+
+.ladder[hidden] {
+  display: none;
+}
+
+.ladder-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--glass-line);
+}
+
+.ladder-size {
+  display: block;
+  font-size: 30px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
+
+.ladder-head em {
+  display: block;
+  margin-top: 3px;
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.ladder-list {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+}
+
+.ladder-list li {
+  position: relative;
+  padding: 6px 0 6px 20px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.ladder-list li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+/* The rail joining the notches, drawn behind the dots. */
+.ladder-list li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 20px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--glass-line);
+}
+
+.ladder-list li:hover {
+  color: var(--ink);
+}
+
+.ladder-list li[aria-current='true'] {
+  color: var(--ink);
+}
+
+.ladder-list li[aria-current='true']::before {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+.ladder-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.ladder-controls button {
+  padding: 8px 6px;
+}
+
+#dive-toggle {
+  flex: 1;
+}
+
+#stage-card .caption-head {
+  gap: 10px;
+}
+
+@media (max-width: 780px) {
+  .ladder {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: calc(var(--pad) + 132px);
+    width: auto;
+    transform: none;
+    animation: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    margin: 0 var(--pad);
+  }
+
+  .ladder-head {
+    border-bottom: 0;
+    padding: 0;
+    flex: none;
+  }
+
+  .ladder-size {
+    font-size: 21px;
+  }
+
+  /* The full ladder does not fit a phone; the readout and controls do. */
+  .ladder-list {
+    display: none;
+  }
+
+  .ladder-controls {
+    margin-left: auto;
+  }
+}
